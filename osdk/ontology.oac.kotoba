@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isic-4210
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.roadrailconstructioncoordination.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isic-4210")
+  (:iri-base "https://itonami.cloud/ns/road-rail-construction-coordination#")
+
+  (class :road-rail-construction-coordination/ConstructionProject
+    (:extends [:kotoba/Resource])
+    (:implements [:road-rail-construction-coordination/DomainGovernedArtifact])
+    (:primary-key :road-rail-construction-coordination/entityId)
+    (:required [:road-rail-construction-coordination/entityId :road-rail-construction-coordination/projectCode :road-rail-construction-coordination/projectName :road-rail-construction-coordination/isicCode :road-rail-construction-coordination/startDate :road-rail-construction-coordination/endDate :road-rail-construction-coordination/budgetAmount])
+    (:invariant "No WorkPhase may transition to approved or in-progress status unless all linked SafetyConcern records are resolved AND all linked EquipmentD")
+    (:meaning "Hard-gate enforcement"))
+
+  (class :road-rail-construction-coordination/WorkPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:road-rail-construction-coordination/DomainGovernedArtifact])
+    (:primary-key :road-rail-construction-coordination/entityId)
+    (:required [:road-rail-construction-coordination/entityId :road-rail-construction-coordination/phaseCode :road-rail-construction-coordination/phaseName :road-rail-construction-coordination/status :road-rail-construction-coordination/governorApprovalTimestamp :road-rail-construction-coordination/isBlocked])
+    (:invariant "EquipmentDispatchProposal records are proposal-only; no action may set a dispatch status to dispatched or executed. Equipment-control author")
+    (:meaning "Authority boundary"))
+
+  (class :road-rail-construction-coordination/EquipmentDispatchProposal
+    (:extends [:kotoba/Resource])
+    (:implements [:road-rail-construction-coordination/DomainGovernedArtifact])
+    (:primary-key :road-rail-construction-coordination/entityId)
+    (:required [:road-rail-construction-coordination/entityId :road-rail-construction-coordination/proposalId :road-rail-construction-coordination/equipmentType :road-rail-construction-coordination/proposedWindowStart :road-rail-construction-coordination/proposedWindowEnd :road-rail-construction-coordination/governorDecision :road-rail-construction-coordination/hasUnresolvedConcern])
+    (:invariant "Once a NotificationRecord is created with a sentAt timestamp, its deliveryStatus may only transition forward (sent -> delivered -> failed) a")
+    (:meaning "Record integrity"))
+
+  (class :road-rail-construction-coordination/SafetyConcern
+    (:extends [:kotoba/Resource])
+    (:implements [:road-rail-construction-coordination/DomainGovernedArtifact])
+    (:primary-key :road-rail-construction-coordination/entityId)
+    (:required [:road-rail-construction-coordination/entityId :road-rail-construction-coordination/concernId :road-rail-construction-coordination/concernCategory :road-rail-construction-coordination/severity :road-rail-construction-coordination/reportedAt :road-rail-construction-coordination/resolvedAt :road-rail-construction-coordination/isResolved])
+    (:invariant "Every SafetyConcern, EquipmentDispatchProposal, and WorkPhase transition must be attributable to exactly one active OperatorIdentity. Action")
+    (:meaning "Accountability"))
+
+  (class :road-rail-construction-coordination/OperatorIdentity
+    (:extends [:kotoba/Resource])
+    (:implements [:road-rail-construction-coordination/DomainGovernedArtifact])
+    (:primary-key :road-rail-construction-coordination/entityId)
+    (:required [:road-rail-construction-coordination/entityId :road-rail-construction-coordination/operatorId :road-rail-construction-coordination/displayName :road-rail-construction-coordination/licenseNumber :road-rail-construction-coordination/lastActiveAt :road-rail-construction-coordination/accountActive])
+    (:invariant "WorkPhases within a ConstructionProject must follow a defined sequence; no phase may be in-progress unless all preceding phases are complete")
+    (:meaning "Construction order"))
+
+  (class :road-rail-construction-coordination/NotificationRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:road-rail-construction-coordination/DomainGovernedArtifact])
+    (:primary-key :road-rail-construction-coordination/entityId)
+    (:required [:road-rail-construction-coordination/entityId :road-rail-construction-coordination/notificationId :road-rail-construction-coordination/channel :road-rail-construction-coordination/subject :road-rail-construction-coordination/sentAt :road-rail-construction-coordination/deliveryStatus :road-rail-construction-coordination/leadTimeMinutes])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An outbound notification (Resend/Twilio) dispatched by the Road-Rail Notify module for lead-time warnings, governor decisions, or concern escalations."))
+
+  (relation :road-rail-construction-coordination/projectHasWorkPhase
+    (:from :road-rail-construction-coordination/ConstructionProject)
+    (:to :road-rail-construction-coordination/WorkPhase)
+    (:foreign-key :road-rail-construction-coordination/entityId))
+
+  (relation :road-rail-construction-coordination/workPhaseHasEquipmentProposal
+    (:from :road-rail-construction-coordination/WorkPhase)
+    (:to :road-rail-construction-coordination/EquipmentDispatchProposal)
+    (:foreign-key :road-rail-construction-coordination/entityId))
+
+  (relation :road-rail-construction-coordination/safetyConcernBlocksPhase
+    (:from :road-rail-construction-coordination/SafetyConcern)
+    (:to :road-rail-construction-coordination/WorkPhase)
+    (:foreign-key :road-rail-construction-coordination/entityId))
+
+  (relation :road-rail-construction-coordination/operatorFilesConcern
+    (:from :road-rail-construction-coordination/OperatorIdentity)
+    (:to :road-rail-construction-coordination/SafetyConcern)
+    (:foreign-key :road-rail-construction-coordination/entityId))
+
+  (relation :road-rail-construction-coordination/projectHasNotification
+    (:from :road-rail-construction-coordination/ConstructionProject)
+    (:to :road-rail-construction-coordination/NotificationRecord)
+    (:foreign-key :road-rail-construction-coordination/entityId))
+
+  (action :road-rail-construction-coordination/propose-equipment-dispatch
+    (:target :road-rail-construction-coordination/EquipmentDispatchProposal)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new proposal-only equipment dispatch record. The Road-Rail Advisor may propose but never dispatch; all proposals are hard-gated by the Road-Rail Governor."))
+
+  (action :road-rail-construction-coordination/file-safety-concern
+    (:target :road-rail-construction-coordination/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Registers a new safety, traffic-control, or utility-locate concern. Unresolved concerns act as hard-gates blocking phase transitions and dispatch proposals."))
+
+  (action :road-rail-construction-coordination/advance-work-phase
+    (:target :road-rail-construction-coordination/WorkPhase)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Attempts to transition a work phase to the next status. The Road-Rail Governor validates site-verification, utility-locate, notification-lead-time, and unresolved-concern gates bef"))
+
+  (action :road-rail-construction-coordination/resolve-safety-concern
+    (:target :road-rail-construction-coordination/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a safety concern as resolved after verification. Only a qualified operator with appropriate authority may resolve a concern."))
+
+  (action :road-rail-construction-coordination/dispatch-lead-time-notification
+    (:target :road-rail-construction-coordination/NotificationRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates and dispatches a lead-time warning notification via Resend or Twilio for upcoming critical events or governor decisions."))
+
+)
