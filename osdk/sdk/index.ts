@@ -1,22 +1,16 @@
-export {
-  advanceWorkPhase,
-  dispatchLeadTimeNotification,
-  fileSafetyConcern,
-  proposeEquipmentDispatch,
-  resolveSafetyConcern,
-} from './ontology/actions.js';
+export { confirmTaxonomyScheme, recordCrosswalkEdge, registerConceptNode } from './ontology/actions.js';
 export * as $Actions from './ontology/actions.js';
 export {} from './ontology/agents.js';
 export * as $Agents from './ontology/agents.js';
 export { DomainGovernedArtifact } from './ontology/interfaces.js';
 export * as $Interfaces from './ontology/interfaces.js';
 export {
-  ConstructionProject,
-  EquipmentDispatchProposal,
-  NotificationRecord,
-  OperatorIdentity,
-  SafetyConcern,
-  WorkPhase,
+  RepositoryAnchor,
+  Isic4210ConceptNode,
+  Isic4210CrosswalkEdge,
+  Isic4210Receipt,
+  Isic4210SchemeEntry,
+  BunruiTaikeiScheme,
 } from './ontology/objects.js';
 export * as $Objects from './ontology/objects.js';
 export {} from './ontology/queries.js';
